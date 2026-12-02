@@ -1,0 +1,141 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests;
+
+use EugeneErg\IcuI18nTranslator\Testing\DictionaryTranslator;
+use EugeneErg\IcuI18nTranslator\Translator;
+use PDO;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+use Symfony\Bundle\FrameworkBundle\Console\Application;
+use Symfony\Component\Console\Tester\CommandTester;
+use Symfony\Component\Filesystem\Filesystem;
+use Tests\App\Kernel;
+
+use function file_get_contents;
+use function file_put_contents;
+use function mkdir;
+use function sys_get_temp_dir;
+use function uniqid;
+
+/**
+ * The bundle in an application: services, tables, the sync of translations/.
+ *
+ * @internal
+ */
+final class BundleTest extends TestCase
+{
+    private string $folder = '';
+
+    private Kernel|null $kernel = null;
+
+    protected function setUp(): void
+    {
+        $this->folder = sys_get_temp_dir() . '/icu-bundle-' . uniqid();
+        mkdir($this->folder . '/translations', 0o777, true);
+    }
+
+    protected function tearDown(): void
+    {
+        $this->kernel?->shutdown();
+        (new Filesystem())->remove($this->folder);
+    }
+
+    #[Test]
+    public function theTranslatorIsAServiceWithTheProvidersAndFormatsOfTheApplication(): void
+    {
+        $container = $this->boot()->getContainer();
+        $this->console('icu-i18n:install');
+
+        $translator = $container->get(Translator::class);
+        $this->assertInstanceOf(Translator::class, $translator);
+        $this->assertSame('Привет', $translator->translateText('Hello', 'ru', 'en'), 'the dictionary is a provider: autoconfigured');
+        $this->assertInstanceOf(DictionaryTranslator::class, $container->get(DictionaryTranslator::class));
+        $translator->addFile('yaml', 'messages', "hello: Hello\n", 'en');
+        $this->assertSame("hello: Привет\n", $translator->getFile('yaml', 'messages', 'ru'), 'yaml is a format by default');
+        $this->assertSame([], $translator->addFile('custom', 'app', '', 'en')->imported, 'a formatter of the application, by its attribute');
+    }
+
+    #[Test]
+    public function installCreatesTheTablesOnTheConfiguredConnection(): void
+    {
+        $this->boot(['connection' => 'translations', 'table_prefix' => 'app_i18n_']);
+
+        $this->assertStringContainsString('CREATE TABLE app_i18n_groups', $this->console('icu-i18n:install', ['--dump-sql' => true])->getDisplay());
+        $this->assertStringContainsString('statement(s) run', $this->console('icu-i18n:install')->getDisplay());
+        $this->assertStringContainsString('The tables are up to date.', $this->console('icu-i18n:install')->getDisplay());
+
+        $statement = (new PDO('sqlite:' . $this->folder . '/translations.sqlite'))->query("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'app%' ORDER BY name");
+        $this->assertNotFalse($statement);
+        $this->assertSame(['app_i18n_group_translates', 'app_i18n_groups', 'app_i18n_paths', 'app_i18n_translates'], $statement->fetchAll(PDO::FETCH_COLUMN));
+        $this->assertFileDoesNotExist($this->folder . '/app.sqlite', 'the default connection is not used');
+    }
+
+    #[Test]
+    public function syncWritesTranslationsInEveryLanguage(): void
+    {
+        file_put_contents($this->folder . '/translations/messages+intl-icu.en.yaml', "hello: Hello\nnested:\n    save: Save\n");
+        file_put_contents($this->folder . '/translations/validators+intl-icu.en.xlf', <<<'EOD'
+            <?xml version="1.0" encoding="utf-8"?>
+            <xliff xmlns="urn:oasis:names:tc:xliff:document:1.2" version="1.2">
+              <file source-language="en" datatype="plaintext" original="file.ext">
+                <body>
+                  <trans-unit id="bye" resname="bye">
+                    <source>Bye</source>
+                  </trans-unit>
+                </body>
+              </file>
+            </xliff>
+
+            EOD);
+        $this->boot(['locales' => ['en', 'ru']]);
+        $this->console('icu-i18n:install');
+
+        $dry = $this->console('icu-i18n:sync', ['--dry-run' => true]);
+        $this->assertStringContainsString('would be created ' . $this->folder . '/translations/messages+intl-icu.ru.yaml', $dry->getDisplay());
+
+        $tester = $this->console('icu-i18n:sync', ['--show-machine' => true]);
+
+        $this->assertSame(0, $tester->getStatusCode());
+        $this->assertStringContainsString('created   ' . $this->folder . '/translations/messages+intl-icu.ru.yaml (2 machine)', $tester->getDisplay());
+        $this->assertStringContainsString('hello, nested.save', $tester->getDisplay());
+        $this->assertStringContainsString('2 file(s) written; 3 text(s) translated by a provider', $tester->getDisplay());
+        $this->assertSame("hello: Привет\nnested:\n    save: Сохранить\n", file_get_contents($this->folder . '/translations/messages+intl-icu.ru.yaml'));
+        $this->assertStringContainsString('<target state="needs-review-translation">Пока</target>', (string) file_get_contents($this->folder . '/translations/validators+intl-icu.ru.xlf'));
+    }
+
+    #[Test]
+    public function syncNeedsLanguagesAndSourceFiles(): void
+    {
+        $this->assertStringContainsString('Nothing to do: set icu_i18n.locales', $this->console('icu-i18n:sync')->getDisplay());
+
+        $tester = $this->console('icu-i18n:sync', ['--locale' => ['ru'], '--source' => 'de']);
+        $this->assertSame(1, $tester->getStatusCode());
+        $this->assertStringContainsString('No files of the source language "de"', $tester->getDisplay());
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     */
+    private function boot(array $config = []): Kernel
+    {
+        $this->kernel = new Kernel($this->folder, $config);
+        $this->kernel->boot();
+
+        return $this->kernel;
+    }
+
+    /**
+     * @param array<string, mixed> $input
+     */
+    private function console(string $command, array $input = []): CommandTester
+    {
+        $kernel = $this->kernel ?? $this->boot();
+        $tester = new CommandTester((new Application($kernel))->find($command));
+        $tester->execute($input);
+
+        return $tester;
+    }
+}

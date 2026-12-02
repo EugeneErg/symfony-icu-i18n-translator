@@ -1,0 +1,66 @@
+{
+  "name": "eugene-erg/symfony-icu-i18n-translator",
+  "description": "Symfony bundle for eugene-erg/icu-i18n-translator: the translator as a service, storage on Doctrine DBAL, providers and formats by tags, bin/console icu-i18n:sync for translations/",
+  "type": "symfony-bundle",
+  "license": "MIT",
+  "autoload": {
+    "psr-4": {
+      "EugeneErg\\SymfonyIcuI18nTranslator\\": "src/"
+    }
+  },
+  "minimum-stability": "stable",
+  "require": {
+    "php": "^8.2",
+    "doctrine/doctrine-bundle": "^2.13 || ^3.0",
+    "eugene-erg/dbal-icu-i18n-translator": "^1.0",
+    "eugene-erg/icu-i18n-translator": "^4.4",
+    "eugene-erg/sync-icu-i18n-translator": "^1.0",
+    "eugene-erg/xliff-formatter-icu-i18n-translator": "^2.0",
+    "eugene-erg/yaml-formatter-icu-i18n-translator": "^1.1",
+    "symfony/config": "^6.4 || ^7.0 || ^8.0",
+    "symfony/console": "^6.4 || ^7.0 || ^8.0",
+    "symfony/dependency-injection": "^6.4 || ^7.0 || ^8.0",
+    "symfony/http-kernel": "^6.4 || ^7.0 || ^8.0"
+  },
+  "config": {
+    "allow-plugins": {
+      "phpstan/extension-installer": true
+    },
+    "sort-packages": true
+  },
+  "require-dev": {
+    "laravel/pint": "^1.32",
+    "phpstan/extension-installer": "^1.4",
+    "phpstan/phpstan": "^2.2",
+    "phpstan/phpstan-deprecation-rules": "^2.0",
+    "phpstan/phpstan-phpunit": "^2.1",
+    "phpstan/phpstan-strict-rules": "^2.1",
+    "phpunit/phpunit": "^12.5",
+    "symfony/framework-bundle": "^6.4 || ^7.0 || ^8.0"
+  },
+  "scripts": {
+    "lint": "pint --test",
+    "fix": "pint",
+    "analyse": "phpstan analyse --memory-limit=1G",
+    "test": "phpunit",
+    "coverage": "XDEBUG_MODE=coverage phpunit --coverage-text --coverage-filter src",
+    "check": [
+      "@lint",
+      "@analyse",
+      "@test"
+    ]
+  },
+  "keywords": [
+    "symfony",
+    "bundle",
+    "i18n",
+    "icu",
+    "translation",
+    "machine-translation"
+  ],
+  "autoload-dev": {
+    "psr-4": {
+      "Tests\\": "tests/"
+    }
+  }
+}
