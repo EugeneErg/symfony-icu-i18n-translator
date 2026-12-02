@@ -29,6 +29,11 @@ final class Kernel extends BaseKernel
         parent::__construct('test', true);
     }
 
+    /**
+     * The concrete bundles: their interface moved in Symfony 8.1, and the test runs on 6.4 to 8.
+     *
+     * @return iterable<DoctrineBundle|FrameworkBundle|IcuI18nTranslatorBundle>
+     */
     public function registerBundles(): iterable
     {
         yield new FrameworkBundle();
