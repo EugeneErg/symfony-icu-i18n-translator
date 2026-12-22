@@ -20,6 +20,8 @@ final readonly class BundleConfig
      * @param list<string> $locales
      * @param list<array{string, string, string|null, string|null}> $patterns template, format, name, what stands before the keys
      * @param array<array-key, string> $contexts by key
+     * @param list<string> $names of the glossary, that stay as they are
+     * @param array<array-key, array<string, string>> $terms of the glossary: term => language => translation
      */
     public function __construct(
         public string|null $connection,
@@ -29,6 +31,8 @@ final readonly class BundleConfig
         public string $root,
         public array $patterns,
         public array $contexts,
+        public array $names,
+        public array $terms,
     ) {
     }
 
@@ -41,6 +45,9 @@ final readonly class BundleConfig
         $locales = [];
         $patterns = [];
         $contexts = [];
+        $glossary = self::array($config, 'glossary');
+        $names = [];
+        $terms = [];
 
         foreach (self::array($config, 'locales') as $locale) {
             $locales[] = self::string($locale, 'locales');
@@ -62,6 +69,16 @@ final readonly class BundleConfig
             $contexts[$key] = self::string($context, 'sync.contexts');
         }
 
+        foreach (self::array($glossary, 'keep') as $name) {
+            $names[] = self::string($name, 'glossary.keep');
+        }
+
+        foreach (self::array($glossary, 'terms') as $term => $translations) {
+            foreach (is_array($translations) ? $translations : throw new InvalidArgumentException('icu_i18n.glossary.terms is not a map of maps.') as $locale => $translation) {
+                $terms[$term][(string) $locale] = self::string($translation, 'glossary.terms');
+            }
+        }
+
         $connection = $config['connection'] ?? null;
 
         return new self(
@@ -72,6 +89,8 @@ final readonly class BundleConfig
             self::string($sync['root'] ?? null, 'sync.root'),
             $patterns,
             $contexts,
+            $names,
+            $terms,
         );
     }
 

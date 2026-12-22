@@ -109,9 +109,24 @@ final class BundleTest extends TestCase
         $this->assertSame(0, $tester->getStatusCode());
         $this->assertStringContainsString('created   ' . $this->folder . '/translations/messages+intl-icu.ru.yaml (2 machine)', $tester->getDisplay());
         $this->assertStringContainsString('hello, nested.save', $tester->getDisplay());
-        $this->assertStringContainsString('2 file(s) written; 3 text(s) translated by a provider', $tester->getDisplay());
+        $this->assertStringContainsString('2 file(s) written; 3 text(s) by a provider', $tester->getDisplay());
         $this->assertSame("hello: Привет\nnested:\n    save: Сохранить\n", file_get_contents($this->folder . '/translations/messages+intl-icu.ru.yaml'));
         $this->assertStringContainsString('<target state="needs-review-translation">Пока</target>', (string) file_get_contents($this->folder . '/translations/validators+intl-icu.ru.xlf'));
+    }
+
+    #[Test]
+    public function theWordsOfTheGlossaryAreTranslatedAgain(): void
+    {
+        file_put_contents($this->folder . '/translations/messages+intl-icu.en.yaml', "save: Save\n");
+        $kernel = $this->boot(['locales' => ['ru']]);
+        $this->console('icu-i18n:install');
+        $this->console('icu-i18n:sync');
+        $kernel->shutdown();
+        (new Filesystem())->remove($this->folder . '/var/cache');
+        $this->boot(['locales' => ['ru'], 'glossary' => ['keep' => ['Save'], 'terms' => ['check-out' => ['ru' => 'касса', 'pt-BR' => 'caixa']]]]);
+
+        $this->assertStringContainsString('Translated again: 1.', $this->console('icu-i18n:sync', ['--retranslate' => ['save']])->getDisplay());
+        $this->assertStringContainsString('save: Save', (string) file_get_contents($this->folder . '/translations/messages+intl-icu.ru.yaml'));
     }
 
     #[Test]

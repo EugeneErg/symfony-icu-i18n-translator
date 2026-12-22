@@ -6,6 +6,7 @@ namespace EugeneErg\SymfonyIcuI18nTranslator;
 
 use EugeneErg\DbalIcuI18nTranslator\DbalStorage;
 use EugeneErg\IcuI18nTranslator\FormatterInterface;
+use EugeneErg\IcuI18nTranslator\Glossary;
 use EugeneErg\IcuI18nTranslator\MessageTranslatorInterface;
 use EugeneErg\IcuI18nTranslator\Translator;
 use EugeneErg\IcuI18nTranslator\TranslatorInterface;
@@ -24,7 +25,7 @@ final readonly class TranslatorFactory
      * @param iterable<MessageTranslatorInterface|TranslatorInterface> $providers in order of priority
      * @param iterable<FormatterInterface> $formatters keyed by format
      */
-    public static function create(DbalStorage $storage, iterable $providers, iterable $formatters): Translator
+    public static function create(DbalStorage $storage, iterable $providers, iterable $formatters, Glossary $glossary): Translator
     {
         $byFormat = [];
 
@@ -34,6 +35,6 @@ final readonly class TranslatorFactory
             }
         }
 
-        return $storage->translator(iterator_to_array($providers, false), $byFormat);
+        return $storage->translator(iterator_to_array($providers, false), $byFormat, glossary: $glossary);
     }
 }
