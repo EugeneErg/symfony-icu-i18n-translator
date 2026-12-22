@@ -4,8 +4,15 @@ declare(strict_types=1);
 
 namespace Tests;
 
+use Doctrine\DBAL\DriverManager;
+use EugeneErg\DbalIcuI18nTranslator\DbalStorage;
+use EugeneErg\IcuI18nTranslator\Entities\Group;
 use EugeneErg\IcuI18nTranslator\Testing\DictionaryTranslator;
 use EugeneErg\IcuI18nTranslator\Translator;
+use EugeneErg\SymfonyIcuI18nTranslator\Command\SyncCommand;
+use EugeneErg\SyncIcuI18nTranslator\CatalogSync;
+use EugeneErg\SyncIcuI18nTranslator\FilePattern;
+use EugeneErg\YamlFormatterIcuI18nTranslator\YamlFormatter;
 use PDO;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -13,6 +20,7 @@ use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Filesystem\Filesystem;
 use Tests\App\Kernel;
+use Tests\App\RefusingTranslator;
 
 use function file_get_contents;
 use function file_put_contents;
@@ -104,6 +112,33 @@ final class BundleTest extends TestCase
         $this->assertStringContainsString('2 file(s) written; 3 text(s) translated by a provider', $tester->getDisplay());
         $this->assertSame("hello: Привет\nnested:\n    save: Сохранить\n", file_get_contents($this->folder . '/translations/messages+intl-icu.ru.yaml'));
         $this->assertStringContainsString('<target state="needs-review-translation">Пока</target>', (string) file_get_contents($this->folder . '/translations/validators+intl-icu.ru.xlf'));
+    }
+
+    #[Test]
+    public function aContextIsGivenByDomainAndKey(): void
+    {
+        file_put_contents($this->folder . '/translations/messages+intl-icu.en.yaml', "save: Save\norder:\n    save: Save\n");
+        $kernel = $this->boot(['locales' => ['ru'], 'sync' => ['contexts' => ['messages.order.*' => 'an order', 'order.*' => 'a typo']]]);
+        $this->console('icu-i18n:install');
+
+        $this->assertStringContainsString('No message has these keys of the contexts: order.*.', $this->console('icu-i18n:sync')->getDisplay());
+        $translator = $kernel->getContainer()->get(Translator::class);
+        $this->assertInstanceOf(Translator::class, $translator);
+        $this->assertSame([null, 'an order'], array_map(static fn (Group $group): string|null => $group->context, $translator->getGroups(10)));
+    }
+
+    #[Test]
+    public function translationsLeftOutFailTheCommand(): void
+    {
+        file_put_contents($this->folder . '/translations/messages+intl-icu.en.yaml', "save: Save\n");
+        $storage = new DbalStorage(DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]));
+        $storage->schema()->install($storage->connection);
+        $translator = $storage->translator([new RefusingTranslator()], ['yaml' => new YamlFormatter()]);
+        $tester = new CommandTester(new SyncCommand(new CatalogSync($translator, $this->folder, [new FilePattern('translations/{domain}+intl-icu.{locale}.yaml', 'yaml')]), 'en', ['ru']));
+
+        $this->assertSame(1, $tester->execute([]));
+        $this->assertStringContainsString('Not written: save of', $tester->getDisplay());
+        $this->assertStringContainsString('1 translation(s) were left out', $tester->getDisplay());
     }
 
     #[Test]

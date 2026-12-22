@@ -60,12 +60,18 @@ final class IcuI18nTranslatorBundle extends AbstractBundle
             ->scalarNode('template')->isRequired()->cannotBeEmpty()->end()
             ->scalarNode('format')->isRequired()->cannotBeEmpty()->end()
             ->scalarNode('name')->defaultNull()->end()
+            ->scalarNode('keys')->defaultNull()->info('What stands before the keys of a file in the contexts: "{domain}."')->end()
             ->end()
             ->end()
             ->defaultValue([
-                ['template' => 'translations/{domain}+intl-icu.{locale}.yaml', 'format' => 'yaml', 'name' => null],
-                ['template' => 'translations/{domain}+intl-icu.{locale}.xlf', 'format' => 'xlf', 'name' => null],
+                ['template' => 'translations/{domain}+intl-icu.{locale}.yaml', 'format' => 'yaml', 'name' => null, 'keys' => '{domain}.'],
+                ['template' => 'translations/{domain}+intl-icu.{locale}.xlf', 'format' => 'xlf', 'name' => null, 'keys' => '{domain}.'],
             ])
+            ->end()
+            ->arrayNode('contexts')
+            ->info('What messages are about, by domain and key: messages.order.status.*: state of an order')
+            ->normalizeKeys(false)
+            ->scalarPrototype()->end()
             ->end()
             ->end()
             ->end()
@@ -108,12 +114,12 @@ final class IcuI18nTranslatorBundle extends AbstractBundle
 
         $patterns = [];
 
-        foreach ($config->patterns as [$template, $format, $name]) {
-            $patterns[] = inline_service(FilePattern::class)->args([$template, $format, $name]);
+        foreach ($config->patterns as [$template, $format, $name, $keys]) {
+            $patterns[] = inline_service(FilePattern::class)->args([$template, $format, $name])->arg('$keys', $keys);
         }
 
         $services->set(CatalogSync::class)
-            ->args([service(Translator::class), $config->root, $patterns])
+            ->args([service(Translator::class), $config->root, $patterns, $config->contexts])
             ->public();
 
         $services->set(SyncCommand::class)
