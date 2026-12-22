@@ -6,8 +6,7 @@ namespace EugeneErg\SymfonyIcuI18nTranslator\Command;
 
 use EugeneErg\IcuI18nTranslator\Exceptions\TranslatorExceptionInterface;
 use EugeneErg\SyncIcuI18nTranslator\CatalogSync;
-use EugeneErg\SyncIcuI18nTranslator\SyncAction;
-use EugeneErg\SyncIcuI18nTranslator\SyncedFile;
+use EugeneErg\SyncIcuI18nTranslator\SyncReport;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -15,13 +14,7 @@ use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
-use function array_filter;
-use function array_map;
-use function array_sum;
-use function count;
-use function implode;
 use function is_string;
-use function sprintf;
 
 /**
  * bin/console icu-i18n:sync — writes the translations of translations/ from its source language.
@@ -67,31 +60,28 @@ final class SyncCommand extends Command
         }
 
         try {
-            $results = $this->sync->sync($source, $locales, $dryRun);
+            $result = $this->sync->sync($source, $locales, $dryRun);
         } catch (TranslatorExceptionInterface $exception) {
             $io->error($exception->getMessage());
 
             return self::FAILURE;
         }
 
-        foreach ($results as $result) {
-            $machine = count($result->machineKeys);
-            $io->writeln(sprintf(
-                '%-9s %s%s',
-                $dryRun ? 'would be ' . $result->action->value : $result->action->value,
-                $result->path,
-                $machine === 0 ? '' : " ({$machine} machine)",
-            ));
+        $report = SyncReport::of($result, $dryRun, (bool) $input->getOption('show-machine'));
+        $io->writeln($report->lines);
 
-            if ($machine > 0 && (bool) $input->getOption('show-machine')) {
-                $io->writeln('          ' . implode(', ', $result->machineKeys));
-            }
+        if ($report->warnings !== []) {
+            $io->warning($report->warnings);
         }
 
-        if (!$dryRun) {
-            $written = count(array_filter($results, static fn (SyncedFile $result): bool => $result->action !== SyncAction::Unchanged));
-            $machine = array_sum(array_map(static fn (SyncedFile $result): int => count($result->machineKeys), $results));
-            $io->success("{$written} file(s) written; {$machine} text(s) translated by a provider" . ($machine > 0 ? ': review them (--show-machine).' : '.'));
+        if ($report->error !== null) {
+            $io->error([...($report->summary === null ? [] : [$report->summary]), $report->error]);
+
+            return self::FAILURE;
+        }
+
+        if ($report->summary !== null) {
+            $io->success($report->summary);
         }
 
         return self::SUCCESS;

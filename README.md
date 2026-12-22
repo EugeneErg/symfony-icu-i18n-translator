@@ -74,6 +74,25 @@ never sent to a provider again, and only missing texts are translated. XLIFF fil
 (notes, states and layout stay) and mark machine translations `needs-review-translation`; clear the mark in your
 XLIFF editor to approve a text. YAML has no such mark: review its machine translations before you commit.
 
+A translation that cannot be written, or that no provider made, is left out of its file and listed; the command then exits
+with 1, so CI sees it. The next sync asks for it again.
+
+## Contexts
+
+One text may need two translations: "Save" of a document and "Save" of money. Say what a message is about by its domain and key:
+
+```yaml
+icu_i18n:
+    sync:
+        contexts:
+            messages.order.status.*: state of an order
+            '*.button': command on a button
+```
+
+`*` is any part of a key, dots included, and the first pattern that fits counts. For patterns of your own, `keys: '{domain}.'` says what
+stands before the keys. The messages that got a new context are
+translated again on the next sync; those a person wrote stay. Patterns no message has are named: a typo, perhaps.
+
 ## In code
 
 ```php
@@ -98,11 +117,23 @@ composer check    # pint --test, phpstan (level max, strict rules) and phpunit
 composer coverage
 ```
 
+## Upgrading to 2.x
+
+For `eugene-erg/icu-i18n-translator` 5: a sync of 400 keys makes tens of queries instead of thousands. The tables stay as
+they are.
+
+- Update the providers and formats together with this package: `composer update "eugene-erg/*" -W`.
+- A provider of your own has one method for texts, see
+  [Upgrading to 5.x](https://github.com/EugeneErg/icu-i18n-translator#upgrading-to-5x) of the translator.
+- The sync now says which translations were left out and fails: before, they were missing without a word.
+- `CatalogSync::sync()` returns a `SyncResult`: what it returned is in its `files`.
+
 ## Supported versions
 
 | Version | Since | Bug fixes | Security fixes |
 |---|---|---|---|
-| 1.x — LTS | 2026-12-02 | until 2.0 | until 2028-12-02 |
+| 2.x — LTS | 2026-12-22 | until 3.0 | until 2028-12-22 |
+| 1.x | 2026-12-02 | — | until 2027-12-02 |
 
 What the rows promise, and how to report a vulnerability: the [support policy](https://github.com/EugeneErg/.github/blob/main/SUPPORT.md) and the [security policy](https://github.com/EugeneErg/.github/blob/main/SECURITY.md).
 

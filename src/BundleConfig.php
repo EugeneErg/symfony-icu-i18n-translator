@@ -18,7 +18,8 @@ final readonly class BundleConfig
 {
     /**
      * @param list<string> $locales
-     * @param list<array{string, string, string|null}> $patterns template, format, name
+     * @param list<array{string, string, string|null, string|null}> $patterns template, format, name, what stands before the keys
+     * @param array<array-key, string> $contexts by key
      */
     public function __construct(
         public string|null $connection,
@@ -27,6 +28,7 @@ final readonly class BundleConfig
         public array $locales,
         public string $root,
         public array $patterns,
+        public array $contexts,
     ) {
     }
 
@@ -38,6 +40,7 @@ final readonly class BundleConfig
         $sync = self::array($config, 'sync');
         $locales = [];
         $patterns = [];
+        $contexts = [];
 
         foreach (self::array($config, 'locales') as $locale) {
             $locales[] = self::string($locale, 'locales');
@@ -46,11 +49,17 @@ final readonly class BundleConfig
         foreach (self::array($sync, 'patterns') as $pattern) {
             $pattern = is_array($pattern) ? $pattern : throw new InvalidArgumentException('A pattern of icu_i18n.sync.patterns is not a map.');
             $name = $pattern['name'] ?? null;
+            $keys = $pattern['keys'] ?? null;
             $patterns[] = [
                 self::string($pattern['template'] ?? null, 'template'),
                 self::string($pattern['format'] ?? null, 'format'),
                 $name === null ? null : self::string($name, 'name'),
+                $keys === null ? null : self::string($keys, 'keys'),
             ];
+        }
+
+        foreach (self::array($sync, 'contexts') as $key => $context) {
+            $contexts[$key] = self::string($context, 'sync.contexts');
         }
 
         $connection = $config['connection'] ?? null;
@@ -62,6 +71,7 @@ final readonly class BundleConfig
             $locales,
             self::string($sync['root'] ?? null, 'sync.root'),
             $patterns,
+            $contexts,
         );
     }
 
