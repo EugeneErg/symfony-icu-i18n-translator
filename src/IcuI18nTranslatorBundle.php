@@ -6,6 +6,7 @@ namespace EugeneErg\SymfonyIcuI18nTranslator;
 
 use EugeneErg\DbalIcuI18nTranslator\DbalStorage;
 use EugeneErg\DbalIcuI18nTranslator\Tables;
+use EugeneErg\IcuI18nTranslator\Glossary;
 use EugeneErg\IcuI18nTranslator\MessageTranslatorInterface;
 use EugeneErg\IcuI18nTranslator\Translator;
 use EugeneErg\IcuI18nTranslator\TranslatorInterface;
@@ -49,6 +50,20 @@ final class IcuI18nTranslatorBundle extends AbstractBundle
             ->scalarNode('table_prefix')->defaultValue('icu_i18n_')->end()
             ->scalarNode('source')->defaultValue('%kernel.default_locale%')->info('The language translations/ is written in')->end()
             ->arrayNode('locales')->scalarPrototype()->end()->info('The languages icu-i18n:sync writes')->end()
+            ->arrayNode('glossary')
+            ->addDefaultsIfNotSet()
+            ->children()
+            ->arrayNode('keep')->scalarPrototype()->end()->info('Names no translation changes: Acme Pay')->end()
+            ->arrayNode('terms')
+            ->info('Words with a translation of their own, by language: checkout: { ru: оформление заказа }')
+            ->normalizeKeys(false)
+            ->arrayPrototype()
+            ->normalizeKeys(false)
+            ->scalarPrototype()->end()
+            ->end()
+            ->end()
+            ->end()
+            ->end()
             ->arrayNode('sync')
             ->addDefaultsIfNotSet()
             ->children()
@@ -109,6 +124,7 @@ final class IcuI18nTranslatorBundle extends AbstractBundle
                 service(DbalStorage::class),
                 tagged_iterator(self::PROVIDER_TAG),
                 tagged_iterator(self::FORMATTER_TAG, 'format'),
+                inline_service(Glossary::class)->args([$config->names, $config->terms]),
             ])
             ->public();
 

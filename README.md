@@ -93,6 +93,30 @@ icu_i18n:
 stands before the keys. The messages that got a new context are
 translated again on the next sync; those a person wrote stay. Patterns no message has are named: a typo, perhaps.
 
+## Glossary
+
+Names no translation changes, and words with a translation of their own:
+
+```yaml
+icu_i18n:
+    glossary:
+        keep: ['Acme Pay', GitHub]
+        terms:
+            checkout: { ru: 'оформление заказа', de: Kasse }
+```
+
+- Names are guaranteed with every provider: they go as placeholders and come back as they were.
+- Terms are given to the providers that can follow them: language models, in the case and the number the sentence needs.
+  DeepL, Google Cloud Advanced and Amazon take a glossary you made in their service, see their packages.
+- What is translated already does not change by itself. Have the messages of a word translated again, but for what people
+  wrote:
+
+```bash
+bin/console icu-i18n:sync --retranslate=checkout --retranslate="Acme Pay"
+```
+
+See [Glossary](https://github.com/EugeneErg/icu-i18n-translator#glossary) of the translator.
+
 ## In code
 
 ```php
