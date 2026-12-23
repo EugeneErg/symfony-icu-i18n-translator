@@ -141,10 +141,19 @@ composer check    # pint --test, phpstan (level max, strict rules) and phpunit
 composer coverage
 ```
 
+## Upgrading to 2.2
+
+Translations are written in transactions: one that a person saves while a provider is still answering is not lost. The
+table of the files has a new column, bring the tables up to date (or by a migration of yours, from `--dump-sql`):
+
+```bash
+bin/console icu-i18n:install
+```
+
 ## Upgrading to 2.x
 
 For `eugene-erg/icu-i18n-translator` 5: a sync of 400 keys makes tens of queries instead of thousands. The tables stay as
-they are.
+they were in 1.x.
 
 - Update the providers and formats together with this package: `composer update "eugene-erg/*" -W`.
 - A provider of your own has one method for texts, see
