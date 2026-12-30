@@ -10,6 +10,8 @@ use EugeneErg\IcuI18nTranslator\Glossary;
 use EugeneErg\IcuI18nTranslator\MessageTranslatorInterface;
 use EugeneErg\IcuI18nTranslator\Translator;
 use EugeneErg\IcuI18nTranslator\TranslatorInterface;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 
 use function is_string;
 use function iterator_to_array;
@@ -25,7 +27,7 @@ final readonly class TranslatorFactory
      * @param iterable<MessageTranslatorInterface|TranslatorInterface> $providers in order of priority
      * @param iterable<FormatterInterface> $formatters keyed by format
      */
-    public static function create(DbalStorage $storage, iterable $providers, iterable $formatters, Glossary $glossary): Translator
+    public static function create(DbalStorage $storage, iterable $providers, iterable $formatters, Glossary $glossary, LoggerInterface|null $logger = null): Translator
     {
         $byFormat = [];
 
@@ -35,6 +37,6 @@ final readonly class TranslatorFactory
             }
         }
 
-        return $storage->translator(iterator_to_array($providers, false), $byFormat, glossary: $glossary);
+        return $storage->translator(iterator_to_array($providers, false), $byFormat, glossary: $glossary, logger: $logger ?? new NullLogger());
     }
 }

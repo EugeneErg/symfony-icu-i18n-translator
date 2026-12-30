@@ -125,6 +125,7 @@ final class IcuI18nTranslatorBundle extends AbstractBundle
                 tagged_iterator(self::PROVIDER_TAG),
                 tagged_iterator(self::FORMATTER_TAG, 'format'),
                 inline_service(Glossary::class)->args([$config->names, $config->terms]),
+                service('logger')->nullOnInvalid(),
             ])
             ->public();
 
