@@ -29,6 +29,9 @@ services:
         tags: [{ name: icu_i18n.provider, priority: 10 }]                   # first
 ```
 
+A provider that fails (an expired key, a service that is down) is in the log of the application as a warning, though the
+next one translates.
+
 ## Formats
 
 `yaml` and `xlf` are registered, for Symfony's ICU files (`messages+intl-icu.en.yaml`, `….xlf`). Add others with

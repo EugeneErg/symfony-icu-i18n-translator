@@ -20,6 +20,7 @@ use Symfony\Bundle\FrameworkBundle\Console\Application;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\Filesystem\Filesystem;
 use Tests\App\Kernel;
+use Tests\App\RecordingLogger;
 use Tests\App\RefusingTranslator;
 
 use function file_get_contents;
@@ -64,6 +65,24 @@ final class BundleTest extends TestCase
         $translator->addFile('yaml', 'messages', "hello: Hello\n", 'en');
         $this->assertSame("hello: Привет\n", $translator->getFile('yaml', 'messages', 'ru'), 'yaml is a format by default');
         $this->assertSame([], $translator->addFile('custom', 'app', '', 'en')->imported, 'a formatter of the application, by its attribute');
+    }
+
+    /**
+     * The provider asked first has a wrong key; the dictionary behind it translates.
+     */
+    #[Test]
+    public function aProviderThatFailsIsInTheLogOfTheApplication(): void
+    {
+        $container = $this->boot()->getContainer();
+        $this->console('icu-i18n:install');
+        $translator = $container->get(Translator::class);
+        $this->assertInstanceOf(Translator::class, $translator);
+
+        $this->assertSame('Привет', $translator->translateText('Hello', 'ru', 'en'));
+
+        $logger = $container->get('logger');
+        $this->assertInstanceOf(RecordingLogger::class, $logger);
+        $this->assertContains('Translation provider Tests\\App\\FailingTranslator failed (en to ru): wrong key', $logger->records);
     }
 
     #[Test]

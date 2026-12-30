@@ -7,7 +7,6 @@ namespace Tests\App;
 use Doctrine\Bundle\DoctrineBundle\DoctrineBundle;
 use EugeneErg\IcuI18nTranslator\Testing\DictionaryTranslator;
 use EugeneErg\SymfonyIcuI18nTranslator\IcuI18nTranslatorBundle;
-use Psr\Log\NullLogger;
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
@@ -71,7 +70,10 @@ final class Kernel extends BaseKernel
         ]]);
         $container->extension('icu_i18n', $this->bundleConfig);
         // without it Symfony's default logger writes Doctrine's queries to stderr (DoctrineBundle 3)
-        $container->services()->set('logger', NullLogger::class);
+        $container->services()->set('logger', RecordingLogger::class)->public();
+        $container->services()
+            ->set(FailingTranslator::class)
+            ->tag(IcuI18nTranslatorBundle::PROVIDER_TAG, ['priority' => 10]);
         $container->services()
             ->set(DictionaryTranslator::class)
             ->args([['Hello' => 'Привет', 'Bye' => 'Пока', 'Save' => 'Сохранить']])
