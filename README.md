@@ -118,7 +118,7 @@ icu_i18n:
 bin/console icu-i18n:sync --retranslate=checkout --retranslate="Acme Pay"
 ```
 
-See [Glossary](https://github.com/EugeneErg/icu-i18n-translator#glossary) of the translator.
+See [Glossary](https://github.com/EugeneErg/ICU-i18n-translator/blob/main/docs/providers.md#glossary) of the translator.
 
 ## In code
 
@@ -160,7 +160,7 @@ they were in 1.x.
 
 - Update the providers and formats together with this package: `composer update "eugene-erg/*" -W`.
 - A provider of your own has one method for texts, see
-  [Upgrading to 5.x](https://github.com/EugeneErg/icu-i18n-translator#upgrading-to-5x) of the translator.
+  [Upgrading to 5.x](https://github.com/EugeneErg/ICU-i18n-translator/blob/main/docs/upgrading.md#upgrading-to-5x) of the translator.
 - The sync now says which translations were left out and fails: before, they were missing without a word.
 - `CatalogSync::sync()` returns a `SyncResult`: what it returned is in its `files`.
 
